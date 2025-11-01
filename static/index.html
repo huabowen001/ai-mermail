@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Mermaid 图表生成器</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="header-content header-oneline">
+                <div class="header-title">
+                    <h1>🤖 AI Mermaid 图表生成器</h1>
+                </div>
+                <nav class="nav-menu">
+                    <a href="/index.html" class="nav-link active">AI生成</a>
+                    <a href="/history.html" class="nav-link">历史记录</a>
+                </nav>
+                <div class="user-info" id="userInfo">
+                    <div class="user-menu">
+                        <span class="username" id="username">加载中...</span>
+                        <button class="logout-btn" id="logoutBtn">退出</button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <div class="main-content single-page horizontal-layout">
+            <!-- 自然语言输入 -->
+            <div class="input-section">
+                <div class="section-header">
+                    <h3>📝 自然语言描述</h3>
+                    <button id="clearInputBtn" class="icon-btn" title="清空输入">
+                        🗑️ 清空
+                    </button>
+                </div>
+                <textarea 
+                    id="naturalLanguageInput" 
+                    placeholder="请用自然语言描述你想要的图表，例如：&#10;&#10;创建一个用户登录流程图，包含输入用户名密码、验证、成功登录和失败重试的步骤"
+                    rows="20"
+                ></textarea>
+                <div class="button-group">
+                    <button id="generateBtn" class="primary-btn">
+                        <span class="btn-text">✨ 生成代码</span>
+                        <span class="loading-spinner" style="display: none;">⏳ 生成中...</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Mermaid代码 -->
+            <div class="code-section">
+                <div class="section-header">
+                    <h3>💻 Mermaid</h3>
+                    <div class="section-actions">
+                        <button id="clearCodeBtn" class="icon-btn" title="清空代码">
+                            🗑️ 清空
+                        </button>
+                        <button id="copyBtn" class="icon-btn" title="复制代码">
+                            📋 复制
+                        </button>
+                    </div>
+                </div>
+                <textarea 
+                    id="mermaidCode" 
+                    placeholder="Mermaid代码将在这里显示..."
+                    rows="20"
+                ></textarea>
+                
+                <!-- AI优化提示词输入 -->
+                <div class="optimize-prompt-section">
+                    <input 
+                        type="text" 
+                        id="optimizePrompt" 
+                        class="optimize-prompt-input"
+                        placeholder="优化提示词（可选，如：优化布局使其更清晰、添加颜色样式等）"
+                    />
+                    <button id="optimizeBtn" class="secondary-btn">
+                        <span class="btn-text">✨ 优化</span>
+                        <span class="loading-spinner" style="display: none;">⏳ 优化中...</span>
+                    </button>
+                </div>
+                
+                <div class="button-group">
+                    <button id="saveBtn" class="save-btn">
+                        💾 保存到历史
+                    </button>
+                </div>
+            </div>
+
+            <!-- 图表预览 -->
+            <div class="preview-section">
+                <div class="section-header">
+                    <h3>🎨 图表预览</h3>
+                    <div class="preview-actions" id="previewActions" style="display: none;">
+                        <button id="fullscreenBtn" class="icon-btn" title="全屏预览">
+                            🔍 全屏
+                        </button>
+                        <button id="downloadSvgBtn" class="icon-btn" title="下载SVG">
+                            📥 SVG
+                        </button>
+                        <button id="downloadPngBtn" class="icon-btn" title="下载PNG">
+                            📥 PNG
+                        </button>
+                    </div>
+                </div>
+                <div id="previewArea" class="preview-area">
+                    <div class="preview-placeholder">
+                        <div class="placeholder-icon">📊</div>
+                        <p>图表预览将在这里显示</p>
+                        <p class="placeholder-hint">输入自然语言描述并点击生成，代码会自动预览</p>
+                    </div>
+                </div>
+                <div id="errorArea" class="error-area" style="display: none;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 保存模态框 -->
+    <div id="saveModal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>💾 保存图表</h3>
+                <button id="closeSaveModal" class="modal-close">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="modalSaveName">图表名称</label>
+                    <input 
+                        type="text" 
+                        id="modalSaveName" 
+                        placeholder="请输入图表名称（可选）"
+                        class="modal-input"
+                    >
+                </div>
+                <div class="form-group">
+                    <label for="modalSaveDescription">图表描述</label>
+                    <textarea 
+                        id="modalSaveDescription" 
+                        placeholder="请输入图表描述（可选）"
+                        rows="3"
+                        class="modal-input"
+                    ></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="cancelSave" class="modal-btn secondary">取消</button>
+                <button id="confirmSave" class="modal-btn primary">确认保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 全屏预览模态框 -->
+    <div id="fullscreenModal" class="modal" style="display: none;">
+        <div class="fullscreen-modal-content">
+            <div class="fullscreen-modal-header">
+                <h3>🔍 全屏预览</h3>
+                <div class="fullscreen-actions">
+                    <button id="downloadFullscreenSvgBtn" class="icon-btn" title="下载SVG">
+                        📥 SVG
+                    </button>
+                    <button id="downloadFullscreenPngBtn" class="icon-btn" title="下载PNG">
+                        📥 PNG
+                    </button>
+                    <button id="closeFullscreenModal" class="modal-close">×</button>
+                </div>
+            </div>
+            <div class="fullscreen-modal-body">
+                <div id="fullscreenPreviewArea"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/auth.js"></script>
+    <script src="/dialog.js"></script>
+    <script src="/script.js"></script>
+</body>
+</html>
+

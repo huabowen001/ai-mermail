@@ -1,6 +1,5 @@
 mermaidcli/node_modules/
 vendor/
-in/
-out/
+data/
 .DS_Store
 .idea/

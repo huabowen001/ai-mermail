@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>历史记录 - AI Mermaid 图表生成器</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="header-content header-oneline">
+                <div class="header-title">
+                    <h1>🤖 AI Mermaid 图表生成器</h1>
+                </div>
+                <nav class="nav-menu">
+                    <a href="/index.html" class="nav-link">AI生成</a>
+                    <a href="/history.html" class="nav-link active">历史记录</a>
+                </nav>
+                <div class="user-info" id="userInfo">
+                    <div class="user-menu">
+                        <span class="username" id="username">加载中...</span>
+                        <button class="logout-btn" id="logoutBtn">退出</button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <div class="main-content single-page history-page">
+            <div class="history-header">
+                <h2>📜 历史记录</h2>
+                <button id="refreshHistoryBtn" class="icon-btn" title="刷新">
+                    🔄 刷新
+                </button>
+            </div>
+            
+            <div id="historyList" class="history-list">
+                <div class="history-loading">加载中...</div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/auth.js"></script>
+    <script src="/dialog.js"></script>
+    <script src="/history.js"></script>
+</body>
+</html>
+

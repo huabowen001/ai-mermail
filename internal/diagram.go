@@ -68,7 +68,7 @@ func (d *Diagram) Description() []byte {
 	return d.description
 }
 
-// Description returns the diagram description.
+// WithDescription sets the diagram description and returns the diagram.
 func (d *Diagram) WithDescription(description []byte) *Diagram {
 	d.description = description
 	d.id = ""

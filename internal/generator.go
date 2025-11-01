@@ -20,12 +20,11 @@ type Generator interface {
 }
 
 // NewGenerator returns a generator that can be used to generate diagrams.
-func NewGenerator(cache DiagramCache, mermaidCLIPath string, inPath string, outPath string, puppeteerConfigPath string) Generator {
+func NewGenerator(cache DiagramCache, storage *DiagramStorage, mermaidCLIPath string, puppeteerConfigPath string) Generator {
 	return &cachingGenerator{
 		cache:               cache,
+		storage:             storage,
 		mermaidCLIPath:      mermaidCLIPath,
-		inPath:              inPath,
-		outPath:             outPath,
 		puppeteerConfigPath: puppeteerConfigPath,
 	}
 }
@@ -33,9 +32,8 @@ func NewGenerator(cache DiagramCache, mermaidCLIPath string, inPath string, outP
 // cachingGenerator is an implementation of Generator.
 type cachingGenerator struct {
 	cache               DiagramCache
+	storage             *DiagramStorage
 	mermaidCLIPath      string
-	inPath              string
-	outPath             string
 	puppeteerConfigPath string
 }
 
@@ -71,20 +69,37 @@ func (c cachingGenerator) Generate(diagram *Diagram) error {
 	return nil
 }
 
-// generate does the actual file generation.
+// generate does the actual file generation and stores to database.
 func (c cachingGenerator) generate(diagram *Diagram) error {
 	id, err := diagram.ID()
 	if err != nil {
 		return fmt.Errorf("cannot get diagram ID: %w", err)
 	}
 
-	inPath := fmt.Sprintf("%s/%s.mmd", c.inPath, id)
-	outPath := fmt.Sprintf("%s/%s.%s", c.outPath, id, diagram.imgType)
-
-	if err := ioutil.WriteFile(inPath, diagram.description, 0644); err != nil {
-		return fmt.Errorf("could not write to input file [%s]: %w", inPath, err)
+	// 创建临时文件用于生成
+	tempInFile, err := ioutil.TempFile("", id+"_*.mmd")
+	if err != nil {
+		return fmt.Errorf("could not create temp input file: %w", err)
 	}
+	tempInPath := tempInFile.Name()
+	defer os.Remove(tempInPath)
 
+	if _, err := tempInFile.Write(diagram.description); err != nil {
+		tempInFile.Close()
+		return fmt.Errorf("could not write to temp input file: %w", err)
+	}
+	tempInFile.Close()
+
+	// 创建临时输出文件
+	tempOutFile, err := ioutil.TempFile("", id+"_*."+diagram.imgType)
+	if err != nil {
+		return fmt.Errorf("could not create temp output file: %w", err)
+	}
+	tempOutPath := tempOutFile.Name()
+	tempOutFile.Close()
+	defer os.Remove(tempOutPath)
+
+	// 检查 mermaid-cli 是否存在
 	_, err = os.Stat(c.mermaidCLIPath)
 	if os.IsNotExist(err) {
 		return fmt.Errorf("mermaid executable does not exist: %w", err)
@@ -93,9 +108,10 @@ func (c cachingGenerator) generate(diagram *Diagram) error {
 		return fmt.Errorf("could not stat mermaid executable: %w", err)
 	}
 
+	// 执行 mermaid-cli
 	args := []string{
-		"-i", inPath,
-		"-o", outPath,
+		"-i", tempInPath,
+		"-o", tempOutPath,
 	}
 	if c.puppeteerConfigPath != "" {
 		args = append(args, "-p", c.puppeteerConfigPath)
@@ -107,11 +123,23 @@ func (c cachingGenerator) generate(diagram *Diagram) error {
 	cmd.Stdout = bufio.NewWriter(&stdOut)
 	cmd.Stderr = bufio.NewWriter(&stdErr)
 	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("failed when executing mermaid: %w: %s: %s", err, string(stdOut.Bytes()), string(stdErr.Bytes()))
+		return fmt.Errorf("failed when executing mermaid: %w: %s: %s", err, stdOut.String(), stdErr.String())
 	}
-	log.Printf("Generated: %s: %s: %s", id, string(stdOut.Bytes()), string(stdErr.Bytes()))
+	log.Printf("Generated: %s: %s: %s", id, stdOut.String(), stdErr.String())
 
-	diagram.Output = outPath
+	// 读取生成的图片数据
+	imageData, err := ioutil.ReadFile(tempOutPath)
+	if err != nil {
+		return fmt.Errorf("could not read generated image: %w", err)
+	}
+
+	// 存储到数据库
+	if err := c.storage.Store(id, string(diagram.description), imageData, diagram.imgType); err != nil {
+		return fmt.Errorf("could not store diagram to database: %w", err)
+	}
+
+	// 设置 Output 为数据库标识
+	diagram.Output = fmt.Sprintf("db://%s", id)
 
 	return nil
 }
@@ -133,7 +161,7 @@ func (c cachingGenerator) CleanUp(duration time.Duration) error {
 	return nil
 }
 
-// delete removes any diagrams that haven't used within the given duration.
+// delete removes diagram from database and cache.
 func (c cachingGenerator) delete(diagram *Diagram) error {
 	id, err := diagram.ID()
 	if err != nil {
@@ -142,15 +170,12 @@ func (c cachingGenerator) delete(diagram *Diagram) error {
 
 	log.Printf("Cleaning up diagram: %s", id)
 
-	inPath := fmt.Sprintf("%s/%s.mmd", c.inPath, id)
-	outPath := fmt.Sprintf("%s/%s.svg", c.outPath, id)
+	// 从数据库删除
+	if err := c.storage.Delete(id); err != nil {
+		return fmt.Errorf("could not delete diagram from database: %w", err)
+	}
 
-	if err := os.Remove(inPath); err != nil {
-		return fmt.Errorf("could not delete diagram input: %w", err)
-	}
-	if err := os.Remove(outPath); err != nil {
-		return fmt.Errorf("could not delete diagram output: %w", err)
-	}
+	// 从缓存删除
 	if err := c.cache.Delete(diagram); err != nil {
 		return fmt.Errorf("could not remove diagram from cache: %w", err)
 	}
