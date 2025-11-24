@@ -9,5 +9,5 @@ require (
 	github.com/mattn/go-sqlite3 v1.14.32
 	github.com/tomwright/grace v0.1.2
 	github.com/tomwright/gracehttpserverrunner v0.1.0
-	golang.org/x/crypto v0.43.0
+	golang.org/x/crypto v0.45.0
 )
